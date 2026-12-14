@@ -76,6 +76,21 @@ public enum SharedStore {
         try? data.write(to: url, options: .atomic)
     }
 
+    // display prefs the widget can't learn from the payload: it fetches live on its own
+    // timeline, so these ride in the group's defaults instead. nil group → defaults.
+    private static var defaults: UserDefaults? { appGroupID.flatMap { UserDefaults(suiteName: $0) } }
+
+    public static var percentStyle: PercentStyle {
+        get { defaults?.string(forKey: "percentStyle").flatMap(PercentStyle.init) ?? .used }
+        set { defaults?.set(newValue.rawValue, forKey: "percentStyle") }
+    }
+
+    // true → the widget tracks the weekly window instead of the 5h session
+    public static var tracksWeekly: Bool {
+        get { defaults?.bool(forKey: "tracksWeekly") ?? false }
+        set { defaults?.set(newValue, forKey: "tracksWeekly") }
+    }
+
     public static func load() -> WidgetPayload? {
         guard let url = fileURL, let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(WidgetPayload.self, from: data)

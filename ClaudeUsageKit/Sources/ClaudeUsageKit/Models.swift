@@ -157,7 +157,8 @@ public enum Plan: String, Sendable {
 
     public init(tier: String) {
         let t = tier.lowercased()
-        if t.contains("max_20") || t.contains("20x") { self = .max20 }
+        // the backend still says max_5x / max_20x; ultra/10x matched too in case the raw string catches up
+        if t.contains("ultra") || t.contains("max_20") || t.contains("20x") || t.contains("10x") { self = .max20 }
         else if t.contains("max_5") || t.contains("5x") { self = .max5 }
         else if t.contains("enterprise") { self = .enterprise }
         else if t.contains("team") { self = .team }
@@ -173,8 +174,9 @@ public enum Plan: String, Sendable {
         case .free: return "Free"
         case .pro: return "Pro"
         case .max: return "Max"
-        case .max5: return "Max 5×"
-        case .max20: return "Max 20×"
+        // marketing renamed the tiers: 5x → "Max", the bigger one → "Ultra"
+        case .max5: return "Max"
+        case .max20: return "Ultra"
         case .team: return "Team"
         case .enterprise: return "Enterprise"
         case .unknown: return "Plan"
@@ -226,4 +228,23 @@ public func resetText(_ date: Date, now: Date = Date()) -> String {
     if d > 0 { return "resets in \(d)d \(h)h" }
     if h > 0 { return "resets in \(h)h \(m)m" }
     return "resets in \(m)m"
+}
+
+// which side of a limit the big number shows. "used" matches claude.ai's own settings page;
+// the bars fill by used either way, only the headline flips.
+public enum PercentStyle: String, CaseIterable, Identifiable, Sendable {
+    case used, left
+    public var id: String { rawValue }
+    public var label: String { self == .used ? "Used" : "Left" }
+
+    public func value(used: Double) -> Double { self == .used ? used : 100 - used }
+    public func text(used: Double?) -> String {
+        used.map { "\(Int(value(used: $0).rounded()))%" } ?? "—"
+    }
+    // the other side, for the small caption under a bar
+    public var other: PercentStyle { self == .used ? .left : .used }
+}
+
+public extension EnvironmentValues {
+    @Entry var percentStyle: PercentStyle = .used
 }

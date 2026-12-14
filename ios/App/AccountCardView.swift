@@ -87,6 +87,7 @@ struct UsageBarView: View {
     let title: String
     let subtitle: String
     let window: UsageWindow
+    @Environment(\.percentStyle) private var style
 
     private var used: Double { window.used }
     private var tint: Color { usageTint(used: used) }
@@ -97,7 +98,7 @@ struct UsageBarView: View {
                 Text(title).font(.caption.weight(.medium))
                 Text(subtitle).font(.caption2).foregroundStyle(.secondary)
                 Spacer()
-                Text("\(Int(window.remaining.rounded()))% left")
+                Text("\(style.text(used: used)) \(style.label.lowercased())")
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(tint)
             }
@@ -110,7 +111,7 @@ struct UsageBarView: View {
             }
             .frame(height: 7)
             HStack {
-                Text("\(Int(used.rounded()))% used").font(.caption2).foregroundStyle(.secondary)
+                Text("\(style.other.text(used: used)) \(style.other.label.lowercased())").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
                 if let reset = window.resetsAt {
                     Text(resetText(reset)).font(.caption2).foregroundStyle(.secondary)

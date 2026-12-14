@@ -1,4 +1,5 @@
 import SwiftUI
+import ClaudeUsageKit
 
 // inline settings tray (kept in-panel so we don't juggle a separate window).
 struct SettingsPane: View {
@@ -37,6 +38,18 @@ struct SettingsPane: View {
                     ForEach(MenuMetric.allCases) { m in Text(m.label).tag(m) }
                 }
                 .labelsHidden()
+                .controlSize(.mini)
+                .fixedSize()
+            }
+
+            HStack {
+                Text("Show percent").font(.caption)
+                Spacer()
+                Picker("", selection: $store.percentStyle) {
+                    ForEach(PercentStyle.allCases) { m in Text(m.label).tag(m) }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
                 .controlSize(.mini)
                 .fixedSize()
             }

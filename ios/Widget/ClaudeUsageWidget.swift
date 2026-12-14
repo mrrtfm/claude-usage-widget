@@ -9,6 +9,8 @@ struct UsageEntry: TimelineEntry {
     var payload: WidgetPayload
     var stale: Bool          // drawn from the app's last handoff rather than a live fetch
     var unconfigured: Bool   // no app group / keychain group — nothing to show, ever
+    var style: PercentStyle = SharedStore.percentStyle
+    var weekly: Bool = SharedStore.tracksWeekly
 }
 
 struct Provider: TimelineProvider {
@@ -70,10 +72,15 @@ struct ClaudeUsageWidgetView: View {
     @Environment(\.widgetFamily) private var family
     var entry: UsageEntry
 
+    // the window the app's "Tracks" setting picked — session or weekly
+    private func used(_ r: WidgetPayload.Row) -> Double? { entry.weekly ? r.weeklyUsed : r.sessionUsed }
+    private func resets(_ r: WidgetPayload.Row) -> Date? { entry.weekly ? r.weeklyResets : r.sessionResets }
+    private var windowName: String { entry.weekly ? "weekly" : "session" }
+
     // worst-case account drives every compact family — the tightest limit is the one that
     // actually bites.
     private var worst: WidgetPayload.Row? {
-        entry.payload.rows.max { ($0.sessionUsed ?? -1) < ($1.sessionUsed ?? -1) }
+        entry.payload.rows.max { (used($0) ?? -1) < (used($1) ?? -1) }
     }
 
     var body: some View {
@@ -111,12 +118,12 @@ struct ClaudeUsageWidgetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Claude").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             if let r = worst {
-                Text(pctLeft(r.sessionUsed))
+                Text(pct(used(r)))
                     .font(.system(size: 34, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(usageTint(used: r.sessionUsed ?? 0))
-                Text("session left").font(.caption2).foregroundStyle(.secondary)
+                    .foregroundStyle(usageTint(used: used(r) ?? 0))
+                Text("\(windowName) \(entry.style.label.lowercased())").font(.caption2).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                if let reset = r.sessionResets {
+                if let reset = resets(r) {
                     Text(resetText(reset)).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                 }
             }
@@ -135,11 +142,11 @@ struct ClaudeUsageWidgetView: View {
                             .background(.tint, in: Circle())
                         Text(r.name).font(.caption.weight(.medium)).lineLimit(1)
                         Spacer()
-                        Text(pctLeft(r.sessionUsed))
+                        Text(pct(used(r)))
                             .font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(usageTint(used: r.sessionUsed ?? 0))
+                            .foregroundStyle(usageTint(used: used(r) ?? 0))
                     }
-                    bar(r.sessionUsed)
+                    bar(used(r))
                 }
             }
             Spacer(minLength: 0)
@@ -147,10 +154,10 @@ struct ClaudeUsageWidgetView: View {
     }
 
     private var circular: some View {
-        Gauge(value: (worst?.sessionUsed ?? 0) / 100) {
+        Gauge(value: (worst.flatMap(used) ?? 0) / 100) {
             Image(systemName: "gauge.with.dots.needle.67percent")
         } currentValueLabel: {
-            Text("\(Int((worst?.sessionUsed.map { 100 - $0 } ?? 0).rounded()))")
+            Text("\(Int(entry.style.value(used: worst.flatMap(used) ?? 0).rounded()))")
                 .monospacedDigit()
         }
         .gaugeStyle(.accessoryCircular)
@@ -160,8 +167,8 @@ struct ClaudeUsageWidgetView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Claude usage").font(.caption2.weight(.semibold))
             if let r = worst {
-                Text("\(pctLeft(r.sessionUsed)) session").font(.caption.monospacedDigit())
-                if let reset = r.sessionResets {
+                Text("\(pct(used(r))) \(windowName) \(entry.style.label.lowercased())").font(.caption.monospacedDigit())
+                if let reset = resets(r) {
                     Text(resetText(reset)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -181,9 +188,7 @@ struct ClaudeUsageWidgetView: View {
         .frame(height: 5)
     }
 
-    private func pctLeft(_ used: Double?) -> String {
-        used.map { "\(Int((100 - $0).rounded()))%" } ?? "—"
-    }
+    private func pct(_ used: Double?) -> String { entry.style.text(used: used) }
 }
 
 // MARK: - widget
@@ -194,7 +199,7 @@ struct ClaudeUsageWidget: Widget {
             ClaudeUsageWidgetView(entry: entry)
         }
         .configurationDisplayName("Claude Usage")
-        .description("Session and weekly limits left, per account.")
+        .description("Session or weekly limit, per account — used or left, as set in the app.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }
@@ -208,7 +213,7 @@ private extension WidgetPayload {
     // gallery/placeholder sample — never shown once real data lands
     static var preview: WidgetPayload {
         WidgetPayload(rows: [
-            .init(id: "1", initial: "A", name: "Alex", planLabel: "Max 20×",
+            .init(id: "1", initial: "A", name: "Alex", planLabel: "Ultra",
                   sessionUsed: 34, sessionResets: Date().addingTimeInterval(3 * 3600),
                   weeklyUsed: 61, weeklyResets: Date().addingTimeInterval(4 * 86400))
         ])

@@ -18,6 +18,7 @@ struct ClaudeUsageApp: App {
         MenuBarExtra {
             PanelView()
                 .environment(store)
+                .environment(\.percentStyle, store.percentStyle)
                 .onAppear { delegate.attach(store) }
         } label: {
             MenuBarLabel(store: store)
@@ -39,7 +40,8 @@ struct MenuBarLabel: View {
         let items = store.menuBarItems
         let worst = store.worstUsed
         let show = store.showPercentInMenuBar
-        return Image(nsImage: render(items: items, worst: worst, show: show))
+        let style = store.percentStyle
+        return Image(nsImage: render(items: items, worst: worst, show: show, style: style))
     }
 
     // three traps, all of which read as "blurry numbers":
@@ -50,10 +52,10 @@ struct MenuBarLabel: View {
     //     readout was 24pt — gets resampled to fit. pin the height.
     //   • text widths are fractional (43.5pt), which lands glyphs half a pixel off the grid
     //     on 1x screens. measure first, then re-render at the width rounded up.
-    @MainActor private func render(items: [(initial: String, used: Double?)], worst: Double?, show: Bool) -> NSImage {
+    @MainActor private func render(items: [(initial: String, used: Double?)], worst: Double?, show: Bool, style: PercentStyle) -> NSImage {
         let fallback = NSImage(systemSymbolName: "speedometer", accessibilityDescription: "usage") ?? NSImage()
         let height = NSStatusBar.system.thickness
-        let content = MenuBarContent(items: items, worst: worst, show: show)
+        let content = MenuBarContent(items: items, worst: worst, show: show, style: style)
 
         // pass 1 — measure. cgImage at scale 1 is already ceil'd to whole px == whole points.
         let probe = ImageRenderer(content: content.frame(height: height))
@@ -83,10 +85,9 @@ private struct MenuBarContent: View {
     let items: [(initial: String, used: Double?)]
     let worst: Double?
     let show: Bool
+    let style: PercentStyle
 
-    private func pct(_ used: Double?) -> String {
-        used.map { "\(Int($0.rounded()))%" } ?? "—"
-    }
+    private func pct(_ used: Double?) -> String { style.text(used: used) }
 
     var body: some View {
         HStack(spacing: 3) {

@@ -26,7 +26,18 @@ final class UsageStore {
         didSet { UserDefaults.standard.set(refreshMinutes, forKey: "refreshMinutes"); restartTimer() }
     }
     var primaryMetric: PrimaryMetric {
-        didSet { UserDefaults.standard.set(primaryMetric.rawValue, forKey: "primaryMetric"); pushToWidget() }
+        didSet {
+            UserDefaults.standard.set(primaryMetric.rawValue, forKey: "primaryMetric")
+            SharedStore.tracksWeekly = primaryMetric == .weekly
+            pushToWidget()
+        }
+    }
+    var percentStyle: PercentStyle {
+        didSet {
+            UserDefaults.standard.set(percentStyle.rawValue, forKey: "percentStyle")
+            SharedStore.percentStyle = percentStyle
+            pushToWidget()
+        }
     }
 
     private var timerTask: Task<Void, Never>?
@@ -35,6 +46,10 @@ final class UsageStore {
         let d = UserDefaults.standard
         refreshMinutes = (d.object(forKey: "refreshMinutes") as? Int) ?? 5
         primaryMetric = PrimaryMetric(rawValue: d.string(forKey: "primaryMetric") ?? "") ?? .session
+        percentStyle = PercentStyle(rawValue: d.string(forKey: "percentStyle") ?? "") ?? .used
+        // init skips didSet — seed the group so the widget agrees from the first launch
+        SharedStore.tracksWeekly = primaryMetric == .weekly
+        SharedStore.percentStyle = percentStyle
         states = KeychainStore.load().map { AccountState(account: $0) }
     }
 
@@ -90,6 +105,10 @@ final class UsageStore {
         pushToWidget()
     }
 
+    // in-memory on purpose: a fresh launch re-checks every account's plan once
+    private var identityCheckedAt: [String: Date] = [:]
+    private static let identityRecheck: TimeInterval = 6 * 3600
+
     func refresh(_ id: String) async {
         guard let i = states.firstIndex(where: { $0.account.id == id }) else { return }
         states[i].loading = true
@@ -103,12 +122,18 @@ final class UsageStore {
 
             // self-heal the plan label for accounts stored before tier detection improved
             // (incl. generic "raven" → try to pin the specific Max tier)
-            if states[j].account.displayPlan == .unknown || states[j].account.name.isEmpty || states[j].account.planTier == "raven",
+            // plans change (pro → max upgrade), so a "known" tier still gets re-checked once per
+            // launch and then every few hours — otherwise the login-time tier sticks forever
+            let stale = identityCheckedAt[id].map { Date().timeIntervalSince($0) > Self.identityRecheck } ?? true
+            if stale || states[j].account.displayPlan == .unknown || states[j].account.name.isEmpty || states[j].account.planTier == "raven",
                let ident = try? await ClaudeAPI.fetchIdentity(cookies: account.cookies, userAgent: account.userAgent),
                let k = states.firstIndex(where: { $0.account.id == id }) {
-                states[k].account.planTier = ident.planTier
-                if states[k].account.name.isEmpty { states[k].account.name = ident.name }
-                persist()
+                identityCheckedAt[id] = Date()
+                if states[k].account.planTier != ident.planTier || states[k].account.name.isEmpty {
+                    states[k].account.planTier = ident.planTier
+                    if states[k].account.name.isEmpty { states[k].account.name = ident.name }
+                    persist()
+                }
             }
         } catch {
             guard let j = states.firstIndex(where: { $0.account.id == id }) else { return }

@@ -21,6 +21,13 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
+                Section("Display") {
+                    Picker("Show percent", selection: $store.percentStyle) {
+                        ForEach(PercentStyle.allCases) { m in Text(m.label).tag(m) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 Section("Widget") {
                     Picker("Tracks", selection: $store.primaryMetric) {
                         ForEach(PrimaryMetric.allCases) { m in Text(m.label).tag(m) }

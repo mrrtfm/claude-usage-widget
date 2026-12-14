@@ -17,6 +17,7 @@ struct ClaudeUsageApp: App {
         WindowGroup {
             ContentView()
                 .environment(store)
+                .environment(\.percentStyle, store.percentStyle)
                 .task { store.start() }
         }
         // no background execution on iOS, so "coming back to the app" is the real refresh
