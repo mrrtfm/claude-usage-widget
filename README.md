@@ -85,12 +85,27 @@ Claude's own apps read usage from claude.ai's web API:
 
 ```
 GET https://claude.ai/api/organizations/{orgId}/usage
-  -> { "five_hour": {utilization, resets_at},
+  -> { "five_hour": {"utilization": 12.0, "utilization_precise": 11.8, "resets_at": "…"},
        "seven_day": {…},
-       "limits": [ {"kind": "weekly_scoped", "scope_key": "fable", "percent": 47, …}, … ], … }
+       "seven_day_opus": null, "seven_day_sonnet": null, …,
+       "limits": [
+         {"kind": "session",       "percent": 12, "percent_precise": 11.8, "resets_at": "…"},
+         {"kind": "weekly_all",    "percent": 47, …},
+         {"kind": "weekly_scoped", "scope_key": "fable",
+          "scope": {"model": {"display_name": "Fable"}}, "percent": 47, …} ],
+       "extra_usage": {…}, … }
 ```
 
-`utilization` is a 0–100 percent; per-model weekly caps only show up as `weekly_scoped` entries in `limits` (`seven_day_opus` etc. stay `null`); the app shows `100 − utilization` as "left".
+`utilization` / `percent` are 0–100 used; the big number flips to "left" (`100 − used`) if
+you pick that in settings. session + weekly come from the top-level `five_hour` / `seven_day`;
+per-model weekly caps (Fable on Max and Ultra) come only from `weekly_scoped` entries in
+`limits`, one bar each, named by `display_name`.
+
+> `seven_day_opus`, `seven_day_sonnet` and the rest of the `seven_day_*` keys come back
+> `null` on every plan seen so far — reading per-model caps from them shows nothing.
+
+> the payload also carries a pile of codenamed keys (`tangelo`, `maple_sundial`, …), mostly
+> `null`. they're ignored — no telling what they mean or how long they'll last.
 
 the same payload carries `extra_usage` (`used_credits`, `monthly_limit`, `utilization`,
 `currency`, `decimal_places`) — usage credits spent this month against the cap, in cents.
