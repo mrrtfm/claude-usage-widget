@@ -4,6 +4,18 @@ import Foundation
 // deliberately secret-free: names and percentages only, no cookies — the widget reads
 // credentials from the shared keychain instead, and only if it's entitled to.
 public struct WidgetPayload: Codable, Sendable {
+    // a per-model weekly cap (fable on max/ultra) — just enough to draw a caption
+    public struct Scoped: Codable, Sendable, Hashable {
+        public var model: String
+        public var used: Double
+        public var resets: Date?
+        public init(model: String, used: Double, resets: Date?) {
+            self.model = model
+            self.used = used
+            self.resets = resets
+        }
+    }
+
     public struct Row: Codable, Sendable, Identifiable {
         public var id: String
         public var initial: String
@@ -14,11 +26,12 @@ public struct WidgetPayload: Codable, Sendable {
         public var weeklyUsed: Double?
         public var weeklyResets: Date?
         public var extra: ExtraUsage?    // optional so payloads cached before this field still decode
+        public var scoped: [Scoped]?     // same reason
 
         public init(id: String, initial: String, name: String, planLabel: String,
                     sessionUsed: Double?, sessionResets: Date?,
                     weeklyUsed: Double?, weeklyResets: Date?,
-                    extra: ExtraUsage? = nil) {
+                    extra: ExtraUsage? = nil, scoped: [Scoped]? = nil) {
             self.id = id
             self.initial = initial
             self.name = name
@@ -28,6 +41,7 @@ public struct WidgetPayload: Codable, Sendable {
             self.weeklyUsed = weeklyUsed
             self.weeklyResets = weeklyResets
             self.extra = extra
+            self.scoped = scoped
         }
     }
 
@@ -50,7 +64,8 @@ public struct WidgetPayload: Codable, Sendable {
                 sessionResets: s.snapshot?.session?.resetsAt,
                 weeklyUsed: s.snapshot?.weeklyAll?.used,
                 weeklyResets: s.snapshot?.weeklyAll?.resetsAt,
-                extra: s.snapshot?.extra)
+                extra: s.snapshot?.extra,
+                scoped: s.snapshot?.widgetScoped)
         }
         self.updatedAt = Date()
     }
@@ -111,5 +126,11 @@ public enum AppConfig {
         guard let s = bundle.object(forInfoDictionaryKey: key) as? String else { return nil }
         let t = s.trimmingCharacters(in: .whitespaces)
         return (t.isEmpty || t.hasPrefix("$(")) ? nil : t
+    }
+}
+
+public extension UsageSnapshot {
+    var widgetScoped: [WidgetPayload.Scoped] {
+        weeklyScoped.map { .init(model: $0.model, used: $0.window.used, resets: $0.window.resetsAt) }
     }
 }

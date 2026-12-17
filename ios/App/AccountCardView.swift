@@ -62,7 +62,9 @@ struct AccountCardView: View {
         VStack(spacing: 10) {
             if let w = snap.session { UsageBarView(title: "Session", subtitle: "5-hour window", window: w) }
             if let w = snap.weeklyAll { UsageBarView(title: "Weekly", subtitle: "all models · 7-day", window: w) }
-            if let w = snap.weeklyOpus { UsageBarView(title: "Weekly Opus", subtitle: "opus · 7-day", window: w) }
+            ForEach(snap.weeklyScoped, id: \.model) { s in
+                UsageBarView(title: "Weekly \(s.model)", subtitle: "\(s.model.lowercased()) · 7-day", window: s.window)
+            }
             if let x = snap.extra { CreditsRowView(extra: x) }
             if snap.session == nil && snap.weeklyAll == nil {
                 Text("No usage windows reported.")

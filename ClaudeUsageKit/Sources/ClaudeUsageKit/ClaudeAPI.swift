@@ -143,6 +143,16 @@ public enum ClaudeAPI {
             windows[key] = UsageWindow(utilization: util, resetsAt: resets)
         }
 
+        // per-model weekly caps (fable on max/ultra) aren't top-level keys — they're `limits`
+        // entries with kind `weekly_scoped`; `seven_day_opus` & friends stay null
+        for case let l as [String: Any] in (root["limits"] as? [Any]) ?? [] where l["kind"] as? String == "weekly_scoped" {
+            let model = (l["scope"] as? [String: Any]).flatMap { $0["model"] as? [String: Any] }
+            guard let name = (model?["display_name"] as? String) ?? (l["scope_key"] as? String) else { continue }
+            let util = (l["percent_precise"] as? NSNumber)?.doubleValue ?? (l["percent"] as? NSNumber)?.doubleValue
+            let resets = (l["resets_at"] as? String).flatMap(UsageWindow.parse)
+            windows[UsageSnapshot.scopedPrefix + name] = UsageWindow(utilization: util, resetsAt: resets)
+        }
+
         var extra = extraUsage(from: root["extra_usage"] as? [String: Any])
         if extra != nil {
             // prepaid balance lives on its own endpoint and needs billing:credit:get — team

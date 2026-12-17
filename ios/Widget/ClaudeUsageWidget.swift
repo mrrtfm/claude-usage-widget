@@ -53,7 +53,7 @@ struct Provider: TimelineProvider {
                     planLabel: a.displayPlan.label,
                     sessionUsed: snap?.session?.used, sessionResets: snap?.session?.resetsAt,
                     weeklyUsed: snap?.weeklyAll?.used, weeklyResets: snap?.weeklyAll?.resetsAt,
-                    extra: snap?.extra))
+                    extra: snap?.extra, scoped: snap?.widgetScoped))
             }
             return UsageEntry(date: Date(), payload: WidgetPayload(rows: rows), stale: false, unconfigured: false)
         }
@@ -122,6 +122,7 @@ struct ClaudeUsageWidgetView: View {
                     .font(.system(size: 34, weight: .semibold).monospacedDigit())
                     .foregroundStyle(usageTint(used: used(r) ?? 0))
                 Text("\(windowName) \(entry.style.label.lowercased())").font(.caption2).foregroundStyle(.secondary)
+                scopedCaption(r)
                 Spacer(minLength: 0)
                 if let reset = resets(r) {
                     Text(resetText(reset)).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
@@ -147,6 +148,7 @@ struct ClaudeUsageWidgetView: View {
                             .foregroundStyle(usageTint(used: used(r) ?? 0))
                     }
                     bar(used(r))
+                    scopedCaption(r)
                 }
             }
             Spacer(minLength: 0)
@@ -189,6 +191,19 @@ struct ClaudeUsageWidgetView: View {
     }
 
     private func pct(_ used: Double?) -> String { entry.style.text(used: used) }
+
+    // per-model weekly caps (fable) ride along as a caption whatever "Tracks" is set to
+    @ViewBuilder private func scopedCaption(_ r: WidgetPayload.Row) -> some View {
+        if let scoped = r.scoped, !scoped.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(scoped, id: \.model) { s in
+                    Text("\(s.model) \(pct(s.used))")
+                        .foregroundStyle(usageTint(used: s.used))
+                }
+            }
+            .font(.caption2.monospacedDigit()).lineLimit(1)
+        }
+    }
 }
 
 // MARK: - widget
@@ -215,7 +230,8 @@ private extension WidgetPayload {
         WidgetPayload(rows: [
             .init(id: "1", initial: "A", name: "Alex", planLabel: "Ultra",
                   sessionUsed: 34, sessionResets: Date().addingTimeInterval(3 * 3600),
-                  weeklyUsed: 61, weeklyResets: Date().addingTimeInterval(4 * 86400))
+                  weeklyUsed: 61, weeklyResets: Date().addingTimeInterval(4 * 86400),
+                  scoped: [.init(model: "Fable", used: 47, resets: Date().addingTimeInterval(2 * 86400))])
         ])
     }
 }

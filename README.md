@@ -52,7 +52,8 @@ open ios/ClaudeUsage.xcodeproj   # pick your team + device, ⌘R
 ```
 
 Same accounts, same usage bars, pull-to-refresh, plus a WidgetKit widget in small, medium,
-circular and rectangular families. The whole flow — signing, the 7-day free-provisioning
+circular and rectangular families (small and medium also caption the Fable weekly cap
+where the account has one). The whole flow — signing, the 7-day free-provisioning
 expiry, TestFlight, and turning the widget on — is in **[docs/ios-deploy.md](docs/ios-deploy.md)**.
 
 > TestFlight needs the paid Apple Developer Program ($99/yr). On a free Apple ID you can
@@ -72,7 +73,7 @@ each card shows the plan badge, then a bar per limit window:
 |---|---|
 | **Session** | rolling 5-hour limit |
 | **Weekly** | 7-day limit across all models |
-| **Weekly Opus** | 7-day Opus-only limit (Max plans) |
+| **Weekly Fable** | 7-day Fable-only limit (Max and Ultra) — any per-model weekly cap the api reports gets its own bar |
 | **Extra usage** | usage credits spent this month vs the monthly cap, plus the prepaid balance — only when the account has credits turned on |
 
 gear icon → refresh interval + toggle the menu-bar percentage. right-click a card to
@@ -85,10 +86,11 @@ Claude's own apps read usage from claude.ai's web API:
 ```
 GET https://claude.ai/api/organizations/{orgId}/usage
   -> { "five_hour": {utilization, resets_at},
-       "seven_day": {…}, "seven_day_opus": {…}, … }
+       "seven_day": {…},
+       "limits": [ {"kind": "weekly_scoped", "scope_key": "fable", "percent": 47, …}, … ], … }
 ```
 
-`utilization` is a 0–100 percent; the app shows `100 − utilization` as "left".
+`utilization` is a 0–100 percent; per-model weekly caps only show up as `weekly_scoped` entries in `limits` (`seven_day_opus` etc. stay `null`); the app shows `100 − utilization` as "left".
 
 the same payload carries `extra_usage` (`used_credits`, `monthly_limit`, `utilization`,
 `currency`, `decimal_places`) — usage credits spent this month against the cap, in cents.

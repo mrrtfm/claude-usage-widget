@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-// one claude usage window (5h session, 7d all-models, 7d opus, …).
+// one claude usage window (5h session, 7d all-models, 7d per-model, …).
 // utilization is a percent 0–100; resets_at is when the window rolls over.
 public struct UsageWindow: Codable, Hashable, Sendable {
     public var utilization: Double?
@@ -53,7 +53,13 @@ public struct UsageSnapshot: Codable, Equatable, Sendable {
 
     public var session: UsageWindow? { windows["five_hour"] }
     public var weeklyAll: UsageWindow? { windows["seven_day"] }
-    public var weeklyOpus: UsageWindow? { windows["seven_day_opus"] }
+    // per-model weekly caps from the `limits` array, keyed `weekly_scoped:<model name>`
+    public static let scopedPrefix = "weekly_scoped:"
+    public var weeklyScoped: [(model: String, window: UsageWindow)] {
+        windows.filter { $0.key.hasPrefix(Self.scopedPrefix) }
+            .map { (String($0.key.dropFirst(Self.scopedPrefix.count)), $0.value) }
+            .sorted { $0.model < $1.model }
+    }
 }
 
 // usage credits ("extra usage"): a prepaid balance that kicks in once the plan limits are
