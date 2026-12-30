@@ -76,8 +76,9 @@ each card shows the plan badge, then a bar per limit window:
 | **Weekly Fable** | 7-day Fable-only limit (Max and Ultra) — any per-model weekly cap the api reports gets its own bar |
 | **Extra usage** | usage credits spent this month vs the monthly cap, plus the prepaid balance — only when the account has credits turned on |
 
-gear icon → refresh interval + toggle the menu-bar percentage. right-click a card to
-refresh, re-auth, or remove it.
+gear icon → refresh interval, toggle the menu-bar percentage, pick what it tracks: session,
+weekly, or `Auto` (whichever limit is fullest, per-model caps included). right-click a card
+to refresh, re-auth, or remove it.
 
 ## how it works
 
