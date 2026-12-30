@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build ClaudeUsage.app — compiles the SPM executable, wraps it in an .app bundle
-# with an LSUIElement Info.plist (menu-bar only, no dock), ad-hoc signs it.
+# with an LSUIElement Info.plist (menu-bar only, no dock), signs it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -54,8 +54,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-echo "▸ ad-hoc signing…"
-codesign --force --sign - "$APP" >/dev/null 2>&1 || echo "  (codesign skipped)"
+# a stable identity keeps the keychain's "always allow" valid across rebuilds. ad-hoc = new
+# app every build → password prompt again, and an empty account list if you miss it.
+# override with SIGN_ID="…" (or SIGN_ID=- for ad-hoc)
+SIGN_ID="${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/"Apple Development:/ && !id {id=$2} END {print id}')}"
+SIGN_ID="${SIGN_ID:--}"
+if [[ "$SIGN_ID" == "-" ]]; then
+    echo "▸ ad-hoc signing (no Apple Development cert — keychain will re-prompt every build)…"
+else
+    echo "▸ signing with ${SIGN_ID}…"
+fi
+codesign --force --sign "$SIGN_ID" "$APP"
 
 echo "✓ built $APP"
 
