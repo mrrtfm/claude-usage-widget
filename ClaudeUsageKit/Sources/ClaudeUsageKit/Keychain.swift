@@ -5,8 +5,8 @@ import Security
 // keeping it in one item keeps ordering stable and add/remove trivial.
 //
 // `accessGroup` is the iOS app↔widget sharing hook: set it once at launch and both
-// processes read the same item. leave it nil on macOS — an access group there must match
-// the signing identity, and build.sh only ad-hoc signs.
+// processes read the same item. leave it nil on macOS — an access group there needs
+// an entitlement + provisioning profile, and build.sh sets up neither.
 public enum KeychainStore {
     private static let service = "com.laszlo.ClaudeUsage.accounts"
     private static let key = "accounts.v1"

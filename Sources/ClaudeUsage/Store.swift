@@ -7,12 +7,18 @@ import ClaudeUsageKit
 
 private let log = Logger(subsystem: "com.laszlo.ClaudeUsage", category: "store")
 
-// which usage window the menu-bar readout tracks.
+// which usage window the menu-bar readout tracks. auto = whichever is closest to running out.
 enum MenuMetric: String, CaseIterable, Identifiable {
-    case session, weekly
+    case auto, session, weekly
     var id: String { rawValue }
-    var label: String { self == .session ? "Session (5h)" : "Weekly (7d)" }
-    var short: String { self == .session ? "session" : "weekly" }
+    var label: String {
+        switch self {
+        case .auto: return "Auto"
+        case .session: return "Session (5h)"
+        case .weekly: return "Weekly (7d)"
+        }
+    }
+    var short: String { rawValue }
 }
 
 // single source of truth for the whole app: the account list, their latest usage,
@@ -69,8 +75,16 @@ final class UsageStore {
 
     // used-% for the selected metric (session by default), for one account.
     private func metricUsed(_ s: AccountState) -> Double? {
-        let w = menuBarMetric == .session ? s.snapshot?.session : s.snapshot?.weeklyAll
-        return w?.used
+        guard let snap = s.snapshot else { return nil }
+        switch menuBarMetric {
+        case .session: return snap.session?.used
+        case .weekly: return snap.weeklyAll?.used
+        case .auto:
+            // per-model caps count too — a maxed-out fable blocks you just the same.
+            // named windows only: `windows` also holds whatever else the api sends, with no bar in the panel
+            let candidates = [snap.session, snap.weeklyAll] + snap.weeklyScoped.map { $0.window }
+            return candidates.compactMap { $0?.used }.max()
+        }
     }
 
     // per-account readout for the stacked 2-account menu-bar view.
