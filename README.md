@@ -12,7 +12,7 @@ window resets. A macOS menu-bar app, and an iPhone app with a home/lock-screen w
   kept alive after login
 - **sessions in your keychain** — nothing is sent anywhere except claude.ai
 - **iphone too** — same accounts, same bars, plus a widget for the home and lock screen
-<img width="345" height="445" alt="image" src="https://github.com/user-attachments/assets/420206e7-75cd-4a23-8b2f-4f3b93892a88" />
+<img width="351" alt="Claude Usage panel with two accounts" src="docs/screenshot.png" />
 
 Keep in mind, this is 100% vibe-coded slop, but it works well for me.
 
